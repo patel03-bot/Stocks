@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Market Insight Tracker</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f5f7fb;
+      color: #222;
+    }
+
+    header {
+      background: linear-gradient(to right, #0066ff, #00b3ff);
+      padding: 50px;
+      text-align: center;
+      color: white;
+    }
+
+    header h1 {
+      font-size: 42px;
+      margin-bottom: 10px;
+    }
+
+    header p {
+      font-size: 18px;
+      opacity: 0.9;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 30px;
+    }
+
+    .portfolio-box {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      margin-bottom: 30px;
+    }
+
+    input {
+      padding: 12px;
+      width: 200px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      margin-right: 10px;
+      font-size: 15px;
+    }
+
+    button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      background: #0066ff;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #004ecc;
+    }
+
+    .ticker-list {
+      margin-top: 15px;
+      font-size: 15px;
+      color: #444;
+    }
+
+    .insight-card {
+      background: white;
+      padding: 20px;
+      border-radius: 15px;
+      margin-bottom: 20px;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+    }
+
+    .sentiment {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    .positive {
+      background: #d4f8d4;
+      color: green;
+    }
+
+    .negative {
+      background: #ffd6d6;
+      color: red;
+    }
+
+    .neutral {
+      background: #eaeaea;
+      color: gray;
+    }
+
+    .news-link {
+      display: block;
+      margin-top: 10px;
+      color: #0066ff;
+      text-decoration: none;
+    }
+
+    .news-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>Market Insight Tracker</h1>
+    <p>Your AI-style portfolio news assistant (GitHub Pages MVP)</p>
+  </header>
+
+  <div class="container">
+
+    <!-- Portfolio Input -->
+    <div class="portfolio-box">
+      <h2>Your Portfolio</h2>
+
+      <input id="tickerInput" placeholder="Enter ticker (ex: AAPL)" />
+      <button onclick="addTicker()">Add Stock</button>
+
+      <div class="ticker-list" id="tickerList">
+        No holdings yet.
+      </div>
+
+      <br><br>
+      <button onclick="getInsights()">Get Today's Insights</button>
+    </div>
+
+    <!-- Insights Output -->
+    <h2>Today's Insights</h2>
+    <div id="insights"></div>
+
+  </div>
+
+  <script>
+    let holdings = [];
+
+    function addTicker() {
+      let input = document.getElementById("tickerInput");
+      let ticker = input.value.toUpperCase().trim();
+
+      if (ticker === "") return;
+
+      if (!holdings.includes(ticker)) {
+        holdings.push(ticker);
+      }
+
+      input.value = "";
+      renderHoldings();
+    }
+
+    function renderHoldings() {
+      let list = document.getElementById("tickerList");
+
+      if (holdings.length === 0) {
+        list.innerHTML = "No holdings yet.";
+      } else {
+        list.innerHTML = "Holdings: " + holdings.join(", ");
+      }
+    }
+
+    async function getInsights() {
+      let insightsDiv = document.getElementById("insights");
+      insightsDiv.innerHTML = "";
+
+      if (holdings.length === 0) {
+        insightsDiv.innerHTML = "<p>Please add at least one ticker.</p>";
+        return;
+      }
+
+      for (let ticker of holdings) {
+        let news = await fetchNews(ticker);
+        let sentiment = analyzeSentiment(news.title);
+
+        insightsDiv.innerHTML += `
+          <div class="insight-card">
+            <h3>${ticker}</h3>
+            <p><b>Headline:</b> ${news.title}</p>
+            <span class="sentiment ${sentiment.class}">
+              Sentiment: ${sentiment.label}
+            </span>
+            <a class="news-link" href="${news.link}" target="_blank">
+              Read full article →
+            </a>
+          </div>
+        `;
+      }
+    }
+
+    // Fetch News using a free RSS proxy
+    async function fetchNews(ticker) {
+      let url =
+        "https://api.allorigins.win/get?url=" +
+        encodeURIComponent("https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + ticker);
+
+      try {
+        let response = await fetch(url);
+        let data = await response.json();
+
+        let parser = new DOMParser();
+        let xml = parser.parseFromString(data.contents, "text/xml");
+
+        let item = xml.querySelector("item");
+
+        if (!item) {
+          return {
+            title: "No major news found today.",
+            link: "#"
+          };
+        }
+
+        return {
+          title: item.querySelector("title").textContent,
+          link: item.querySelector("link").textContent
+        };
+
+      } catch (err) {
+        return {
+          title: "Error fetching news (try again later).",
+          link: "#"
+        };
+      }
+    }
+
+    // Very basic sentiment labeling (MVP only)
+    function analyzeSentiment(headline) {
+      headline = headline.toLowerCase();
+
+      if (headline.includes("beats") || headline.includes("surge") || headline.includes("record")) {
+        return { label: "Positive", class: "positive" };
+      }
+
+      if (headline.includes("miss") || headline.includes("drop") || headline.includes("lawsuit")) {
+        return { label: "Negative", class: "negative" };
+      }
+
+      return { label: "Neutral", class: "neutral" };
+    }
+  </script>
+
+</body>
+</html>
